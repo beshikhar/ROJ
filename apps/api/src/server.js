@@ -5,19 +5,8 @@ const { randomUUID } = require("node:crypto");
 const app = express();
 const port = process.env.PORT || 3000;
 const pool = new Pool();
-app.use(express.json());
 
-let workRequests = [
-  {
-    id: "demo-1",
-    title: "Construction helpers",
-    workersRequired: 4,
-    location: "Sample location",
-    workDate: "2026-12-30",
-    dailyPay: 700,
-    prerequisites: ["Basic site safety"],
-  },
-];
+app.use(express.json());
 
 app.get("/health/database", async (_req, res) => {
   try {
@@ -33,11 +22,29 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.get("/api/work-requests", (_req, res) => {
-  res.json(workRequests);
+app.get("/api/work-requests", async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        id,
+        title,
+        workers_required AS "workersRequired",
+        location,
+        TO_CHAR(work_date, 'YYYY-MM-DD') AS "workDate",
+        daily_pay::float8 AS "dailyPay",
+        prerequisites
+      FROM work_requests
+      ORDER BY created_at DESC
+    `);
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Could not load work requests:", error);
+    res.status(500).json({ error: "Could not load work requests." });
+  }
 });
 
-app.post("/api/work-requests", (req, res) => {
+app.post("/api/work-requests", async (req, res) => {
   const {
     title,
     workersRequired,
@@ -65,18 +72,44 @@ app.post("/api/work-requests", (req, res) => {
     return res.status(400).json({ error: "Please provide valid work request details." });
   }
 
-  const newRequest = {
-    id: randomUUID(),
-    title: title.trim(),
-    workersRequired,
-    location: location.trim(),
-    workDate: workDate.trim(),
-    dailyPay,
-    prerequisites,
-  };
+  try {
+    const result = await pool.query(
+      `
+        INSERT INTO work_requests (
+          id,
+          title,
+          workers_required,
+          location,
+          work_date,
+          daily_pay,
+          prerequisites
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING
+          id,
+          title,
+          workers_required AS "workersRequired",
+          location,
+          TO_CHAR(work_date, 'YYYY-MM-DD') AS "workDate",
+          daily_pay::float8 AS "dailyPay",
+          prerequisites
+      `,
+      [
+        randomUUID(),
+        title.trim(),
+        workersRequired,
+        location.trim(),
+        workDate.trim(),
+        dailyPay,
+        prerequisites,
+      ],
+    );
 
-  workRequests.push(newRequest);
-  res.status(201).json(newRequest);
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error("Could not create work request:", error);
+    res.status(500).json({ error: "Could not create work request." });
+  }
 });
 
 app.listen(port, () => {
