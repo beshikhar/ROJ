@@ -1,13 +1,32 @@
 const express = require("express");
 const { Pool } = require("pg");
 const { randomUUID } = require("node:crypto");
+const session = require("express-session");
+const PgSession = require("connect-pg-simple")(session);
 
 const app = express();
 const port = process.env.PORT || 3000;
 const pool = new Pool();
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET must be set in apps/api/.env");
+}
 
 app.use(express.json());
-
+app.use(
+  session({
+    name: "dailywork.sid",
+    store: new PgSession({ pool, tableName: "session" }),
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+  }),
+);
 app.get("/health/database", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
