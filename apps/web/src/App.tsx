@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import AuthPanel from './components/authpanel'
 import './App.css'
 
 type WorkRequest = {
@@ -107,6 +108,7 @@ function App() {
   return (
     <main style={{ maxWidth: 720, margin: '40px auto', padding: 24 }}>
       <h1>Daily work</h1>
+      <AuthPanel />
 
       <form
         onSubmit={handleSubmit}

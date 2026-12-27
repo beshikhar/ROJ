@@ -3,6 +3,7 @@ const { Pool } = require("pg");
 const { randomUUID } = require("node:crypto");
 const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
+const createAuthRouter = require("./routes/auth");
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -27,6 +28,7 @@ app.use(
     },
   }),
 );
+app.use("/api/auth", createAuthRouter(pool));
 app.get("/health/database", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
