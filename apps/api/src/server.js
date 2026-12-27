@@ -1,9 +1,10 @@
 const express = require("express");
+const { Pool } = require("pg");
 const { randomUUID } = require("node:crypto");
 
 const app = express();
 const port = process.env.PORT || 3000;
-
+const pool = new Pool();
 app.use(express.json());
 
 let workRequests = [
@@ -17,6 +18,16 @@ let workRequests = [
     prerequisites: ["Basic site safety"],
   },
 ];
+
+app.get("/health/database", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ status: "ok", database: "connected" });
+  } catch (error) {
+    console.error("Database health check failed:", error);
+    res.status(500).json({ status: "error", message: "Database connection failed" });
+  }
+});
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
